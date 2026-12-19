@@ -1,4 +1,4 @@
-Software engineer, mostly backend. Event-driven systems on .NET, Kafka and Kubernetes at work, Rust tools on the side.
+Senior software engineer focused on distributed systems, real-time messaging and data pipelines. Open-source tools on the side.
 
 ### Projects
 
