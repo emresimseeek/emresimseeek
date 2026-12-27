@@ -8,5 +8,3 @@ Senior software engineer focused on distributed systems, real-time messaging and
 - [Flash](https://flashlauncher.app): local-first keyboard launcher for macOS and Windows
 - [mcpgw](https://github.com/emresimseeek/mcpgw): one gateway for all your MCP servers, with every call visible
 - [rustydocker](https://rustydocker.xyz): compose-first Docker TUI
-
-[LinkedIn](https://www.linkedin.com/in/emresimseeek)
