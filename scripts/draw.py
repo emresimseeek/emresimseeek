@@ -37,12 +37,6 @@ DARK = {
     "floor": "#342a1d",  # display-brown-scale-1
     "plank": "#483a28",  # display-brown-scale-2
     "frame": "#5d4a32",  # display-brown-scale-3
-    "sky": "#001a47",  # display-blue-scale-0
-    "sky2": "#002766",  # display-blue-scale-1
-    "city": "#010409",  # bgColor-inset
-    "lit": "#edb431",  # display-yellow-scale-8
-    "orb": "#f0ca6a",  # display-yellow-scale-9
-    "star": "#f0f6fc",  # fgColor-default
     "wood": "#94774c",  # display-brown-scale-5
     "wood2": "#755e3e",  # display-brown-scale-4
     "metal": "#474e57",  # display-gray-scale-3
@@ -79,12 +73,6 @@ LIGHT = {
     "floor": "#cbbda4",  # display-brown-scale-2
     "plank": "#b8a484",  # display-brown-scale-3
     "frame": "#755f43",  # display-brown-scale-6
-    "sky": "#ade1ff",  # display-blue-scale-1
-    "sky2": "#d1f0ff",  # display-blue-scale-0
-    "city": "#75c8ff",  # display-blue-scale-2
-    "lit": "#d1f0ff",  # display-blue-scale-0
-    "orb": "#ffd642",  # display-yellow-scale-1
-    "star": "#ffffff",  # bgColor-default
     "wood": "#856d4c",  # display-brown-scale-5
     "wood2": "#64513a",  # display-brown-scale-7
     "metal": "#647182",  # display-gray-scale-5
@@ -113,6 +101,19 @@ LIGHT = {
     "body": "#59636e",  # fgColor-muted
     "levels": ["#aceebb", "#4ac26b", "#2da44e", "#116329"],  # contribution-default-bgColor-1 to 4
 }
+
+# The sky depends on the sun and the weather over Istanbul, not on the theme. Tokens as above, "d" from dark and "l" from light.
+SKY = {
+    "day": {"sky": "#ade1ff", "sky2": "#d1f0ff", "city": "#75c8ff", "lit": "#d1f0ff", "cloud": "#ffffff"},  # l: blue 1, 0, 2, 0
+    "dusk": {"sky": "#0046a8", "sky2": "#f68c41", "city": "#1b183f", "lit": "#edb431", "cloud": "#fbaf74"},  # d: blue 3; l: orange 3; d: indigo 0, yellow 8; l: orange 2
+    "night": {"sky": "#001a47", "sky2": "#002766", "city": "#010409", "lit": "#edb431", "cloud": "#474e57"},  # d: blue 0, 1, bgColor-inset, yellow 8, gray 3
+}
+GREY = {
+    "day": {"sky": "#b4c0cf", "sky2": "#d2dae4", "city": "#808fa3", "lit": "#d2dae4", "cloud": "#e8ecf2"},  # l: gray 2, 1, 4, 1, 0
+    "dusk": {"sky": "#474e57", "sky2": "#6d4340", "city": "#1c1c1c", "lit": "#edb431", "cloud": "#6e7f96"},  # d: gray 3, auburn 3, gray 0, yellow 8, gray 5
+    "night": {"sky": "#1c1c1c", "sky2": "#2a2b2d", "city": "#010409", "lit": "#edb431", "cloud": "#393d41"},  # d: gray 0, 1, bgColor-inset, yellow 8, gray 2
+}
+SUN, MOON, WHITE, RAIN = "#ffd642", "#f0ca6a", "#ffffff", {"day": "#0576ff", "dusk": "#85c2ff", "night": "#61adff"}
 
 SANS = "-apple-system,BlinkMacSystemFont,Segoe UI,Noto Sans,Helvetica,Arial,sans-serif"
 
@@ -178,30 +179,54 @@ def sprite(x, y, rows, colors):
     return "".join(out)
 
 
-def window(p):
+def falling(x, y, w, h, count, width, height, color, seconds):
+    """Rain or snow. The same drops are drawn twice, one window height apart, so the loop has no visible seam."""
+    drops = "".join(box(x + index * w // count, y + int(index * 0.618 % 1 * h) - lift, width, height, color) for index in range(count) for lift in (0, h))
+    return f'<g class="fall" style="--drop:{h * CELL}px;animation-duration:{seconds}s;animation-timing-function:steps({h})">{drops}</g>'
+
+
+def window(p, now):
     x, y, w, h = 10, 14, 46, 36
-    out = [box(x - 2, y - 2, w + 4, h + 4, p["frame"]), box(x, y, w, h, p["sky"]), box(x, y + 18, w, 18, p["sky2"])]
-    if p["mode"] == "dark":
-        for i, (sx, sy) in enumerate([(4, 4), (11, 9), (18, 3), (26, 12), (42, 17), (7, 16), (20, 17), (31, 4)]):
-            out.append(box(x + sx, y + sy, 1, 1, p["star"], f' class="star" style="animation-delay:-{i * 0.7:.1f}s"'))
-        out.append(sprite(x + 34, y + 5, ".###.|##...|##...|##...|.###.", {"#": p["orb"]}))
-    else:
-        out.append(sprite(x + 34, y + 4, "..###..|.#####.|#######|#######|#######|.#####.|..###..", {"#": p["orb"]}))
-        out.append(f'<g class="cloud">{box(x + 5, y + 8, 12, 2, p["star"])}{box(x + 8, y + 6, 6, 2, p["star"])}</g>')
+    phase, weather = now["phase"], now["weather"]
+    sky = (SKY if weather in ("clear", "cloudy") else GREY)[phase]
+    out = [box(x - 2, y - 2, w + 4, h + 4, p["frame"]),
+           f'<svg x="{x * CELL}" y="{y * CELL}" width="{w * CELL}" height="{h * CELL}" viewBox="{x * CELL} {y * CELL} {w * CELL} {h * CELL}">',
+           box(x, y, w, h, sky["sky"]), box(x, y + 18, w, 18, sky["sky2"])]
+    if weather in ("clear", "cloudy"):
+        if phase == "night":
+            for i, (sx, sy) in enumerate([(4, 4), (11, 9), (18, 3), (26, 12), (42, 17), (7, 16), (20, 17), (31, 4)]):
+                out.append(box(x + sx, y + sy, 1, 1, WHITE, f' class="star" style="animation-delay:-{i * 0.7:.1f}s"'))
+            out.append(sprite(x + 34, y + 5, ".###.|##...|##...|##...|.###.", {"#": MOON}))
+        else:
+            down = 15 if phase == "dusk" else 4
+            out.append(sprite(x + 26 if phase == "dusk" else x + 34, y + down, "..###..|.#####.|#######|#######|#######|.#####.|..###..", {"#": SUN}))
+    clouds = {"clear": [], "cloudy": [(3, 7), (25, 11)]}.get(weather, [(-4, 3), (9, 8), (21, 3), (33, 8)])
+    if clouds:
+        out.append('<g class="cloud">' + "".join(
+            box(x + cx, y + cy, 14, 3, sky["cloud"]) + box(x + cx + 3, y + cy - 2, 7, 2, sky["cloud"]) for cx, cy in clouds) + "</g>")
     # Skyline with a dome, two minarets and a tower.
     for bx, bw, bh in [(0, 6, 8), (6, 3, 11), (23, 5, 9), (28, 4, 13), (39, 7, 10)]:
-        out.append(box(x + bx, y + h - bh, bw, bh, p["city"]))
+        out.append(box(x + bx, y + h - bh, bw, bh, sky["city"]))
     out.append(sprite(x + 10, y + h - 13,
                       "#.........#|#.........#|#....#....#|#...###...#|#..#####..#|#.#######.#|###########|###########|###########|###########|###########|###########|###########",
-                      {"#": p["city"]}))
+                      {"#": sky["city"]}))
     out.append(sprite(x + 33, y + h - 17, "..#..|..#..|.###.|#####|.###.|.###.|#####|.###.|.###.|.###.|.###.|.###.|.###.|.###.|.###.|.###.|.###.",
-                      {"#": p["city"]}))
+                      {"#": sky["city"]}))
     for lx, ly in [(1, 5), (4, 3), (7, 8), (8, 4), (24, 6), (26, 3), (29, 10), (30, 5), (40, 7), (43, 4), (35, 12)]:
-        out.append(box(x + lx, y + h - ly, 1, 1, p["lit"]))
+        out.append(box(x + lx, y + h - ly, 1, 1, sky["lit"]))
+    if weather in ("rain", "storm"):
+        out.append(falling(x, y, w, h, 26, 0.5, 3, RAIN[phase], 0.9))
+    if weather == "snow":
+        out.append(falling(x, y, w, h, 30, 1, 1, WHITE, 6))
+    if weather == "fog":
+        out += [box(x, y + line, w, 3, sky["cloud"], ' opacity=".6"') for line in (14, 20, 26, 32)]
+    if weather == "storm":
+        out.append(sprite(x + 29, y + 11, "..##|.##.|####|..#.|.#..|#...", {"#": SUN}).join(('<g class="flash">', "</g>")))
+    out.append("</svg>")
     out += [box(x + 22, y, 1, h, p["frame"]), box(x, y + 17, w, 1, p["frame"]), box(x - 4, y + h + 2, w + 8, 2, p["wood"])]
     # A mug with steam stands on the sill.
     out.append(sprite(x + 2, y + h - 3, "#####.|#####+|#####+|#####.|#####.", {"#": p["mug"], "+": p["mug"]}))
-    out.append(f'<g class="steam">{sprite(x + 3, y + h - 8, ".#..|#...|.#..|..#.", {"#": p["star"]})}</g>')
+    out.append(f'<g class="steam">{sprite(x + 3, y + h - 8, ".#..|#...|.#..|..#.", {"#": WHITE})}</g>')
     return "".join(out)
 
 
@@ -312,6 +337,8 @@ STYLE = """
 .scroll{animation:scroll linear infinite}@keyframes scroll{to{transform:translateY(var(--run))}}
 .star{animation:star 5s steps(2) infinite}@keyframes star{50%{opacity:.25}}
 .cloud{animation:cloud 40s steps(20) infinite alternate}@keyframes cloud{to{transform:translateX(56px)}}
+.fall{animation:fall linear infinite}@keyframes fall{to{transform:translateY(var(--drop))}}
+.flash{opacity:0;animation:flash 7s steps(1) infinite}@keyframes flash{0%{opacity:1}3%{opacity:0}6%{opacity:1}9%{opacity:0}}
 .lamp{animation:lamp 1.9s steps(1) infinite}@keyframes lamp{60%{opacity:.25}75%{opacity:1}}
 .lead{opacity:0;animation:lead 12s steps(1) infinite}@keyframes lead{0%{opacity:1}33.33%{opacity:0}}
 .f1{opacity:0}
@@ -327,11 +354,11 @@ def room(p, data):
     width, top, height = ROOM_W * CELL, TOP * CELL, (ROOM_H - TOP) * CELL
     walls = "".join(box(x, 0, 5, FLOOR, p["stripe"]) for x in range(0, ROOM_W, 10))
     planks = "".join(box(0, y, ROOM_W, 1, p["plank"]) for y in range(FLOOR + 5, ROOM_H, 5))
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {top} {width} {height}" role="img" aria-label="A pixel room: a monitor with the latest commits, a shelf of languages and a rack of three servers">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {top} {width} {height}" role="img" aria-label="A pixel room: a window with the sky over Istanbul, a monitor with the latest commits, a shelf of languages and a rack of three servers">
 <style>{STYLE}</style><clipPath id="c"><rect y="{top}" width="{width}" height="{height}" rx="10"/></clipPath><g clip-path="url(#c)" shape-rendering="crispEdges">
 {box(0, 0, ROOM_W, FLOOR, p["wall"])}{walls}{box(0, FLOOR - 2, ROOM_W, 2, p["skirt"])}{box(0, FLOOR, ROOM_W, ROOM_H - FLOOR, p["floor"])}{planks}
 {box(64, 90, 90, 9, p["rug"])}{box(66, 91, 86, 1, p["rug2"])}{box(66, 97, 86, 1, p["rug2"])}
-{window(p)}
+{window(p, data["sky"])}
 {monitor(p, data["commits"])}{chart(p, data["weeks"])}{desk(p)}{chair(p)}{shelf(p, data["languages"])}{rack(p)}{plant(p)}{crab(p)}
 </g></svg>
 """
