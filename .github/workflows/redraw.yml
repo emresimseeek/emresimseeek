@@ -2,7 +2,7 @@ name: Redraw the profile
 
 on:
   schedule:
-    - cron: "23 3 * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -33,4 +33,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(assets): redraw the pictures"
+          git pull -q --rebase
           git push
