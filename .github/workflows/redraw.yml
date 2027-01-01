@@ -1,8 +1,9 @@
 name: Redraw the profile
 
 on:
+  # Twice an hour: GitHub starts scheduled runs late and drops some of them.
   schedule:
-    - cron: "7 * * * *"
+    - cron: "13,43 * * * *"
   workflow_dispatch:
 
 permissions:
