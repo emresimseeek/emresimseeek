@@ -352,6 +352,9 @@ def icon_path(name, x, y, size):
 
 
 def card(p, project, data, small=False):
+    # Two cards fill a row without a space between them, so the gap is part of the pictures:
+    # the left card ends before its right edge, the right one starts after its left edge.
+    right = PROJECTS.index(project) % 2
     repo, title, description, icon = project
     info = data["projects"].get(repo, {})
     language = info.get("language") or {"name": "", "color": p["body"]}
@@ -360,14 +363,14 @@ def card(p, project, data, small=False):
     lines = "".join(f'<text x="104" y="{71 + i * 19}">{escape(line)}</text>' for i, line in enumerate(wrap(description, 46)[:3]))
     release = info.get("release") or ""
     if small:  # for phones: two columns leave no room for a description
-        return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 128" role="img" aria-label="{escape(title)}: {escape(description)}">
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-4 * right} 0 204 126" role="img" aria-label="{escape(title)}: {escape(description)}">
 <rect x=".5" y=".5" width="199" height="119" rx="9.5" fill="{p["card"]}" stroke="{p["line"]}"/>
 <path d="{icon_path(icon, 16, 16, 3)}" fill="{color}" shape-rendering="crispEdges"/>
 {text(16, 62, title, 2, p["head"])}
 <g font-family="{SANS}" font-size="14" fill="{p["body"]}"><text x="16" y="102">{escape(language["name"])}</text><text x="184" y="102" text-anchor="end">{escape(release)}</text></g>
 </svg>
 """
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 436 170" role="img" aria-label="{escape(title)}: {escape(description)}">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-8 * right} 0 444 166" role="img" aria-label="{escape(title)}: {escape(description)}">
 <rect x=".5" y=".5" width="435" height="152" rx="9.5" fill="{p["card"]}" stroke="{p["line"]}"/>
 <path d="{pixels}" fill="{color}" shape-rendering="crispEdges"/>
 {text(104, 26, title, 2.5, p["head"])}
